@@ -748,12 +748,12 @@
     - name: Install Go-based tools
       become_user: "{{ remote_regular_user }}"
       block:
+        # Runs every time so sesh stays new enough for Rex (2.35+).
         - name: Install sesh via Go
           ansible.builtin.shell: |
             go install github.com/joshmedeski/sesh/v2@latest
           args:
             executable: /bin/bash
-            creates: "/home/{{ remote_regular_user }}/go/bin/sesh"
           environment:
             GOPATH: "/home/{{ remote_regular_user }}/go"
 
@@ -767,6 +767,35 @@
             line: 'export PATH="$HOME/go/bin:$PATH"'
             insertafter: EOF
             state: present
+
+    ###########################################################################
+    # Rex server
+    ###########################################################################
+    - name: Install Rex from its apt repository
+      ansible.builtin.shell: |
+        set -euo pipefail
+        curl -fsSL https://pkgs.superlogical.com/rex/install.sh | sh
+      args:
+        executable: /bin/bash
+        creates: /usr/bin/rex
+
+    - name: Set up Rex for the regular user
+      become_user: "{{ remote_regular_user }}"
+      block:
+        - name: Start the Rex server at boot
+          ansible.builtin.command:
+            argv: ["/usr/bin/rex", "server", "install"]
+          changed_when: false
+
+        - name: Install Rex terminfo and SSH fallback
+          ansible.builtin.command:
+            argv: ["/usr/bin/rex", "terminfo", "setup"]
+          changed_when: false
+
+        - name: Install the Rex skill and hooks for agents
+          ansible.builtin.command:
+            argv: ["/usr/bin/rex", "skill", "setup"]
+          changed_when: false
 
     ###########################################################################
     # Switch shell to zsh
