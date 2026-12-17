@@ -54,6 +54,12 @@ RPROMPT=''
 _MITSUHIKO_ASYNC_PROMPT=0
 _MITSUHIKO_ASYNC_PROMPT_FN="/tmp/.zsh_tmp_prompt_$$"
 
+# The git part of the prompt is cached in this file.  It is only
+# recomputed after a cd, a git command or lazygit.
+_MITSUHIKO_GIT_CACHE_FN="/tmp/.zsh_tmp_git_prompt_$$"
+_MITSUHIKO_GIT_PWD=""
+_MITSUHIKO_GIT_DIRTY=1
+
 # conda config --set changeps1 false
 # Remove the default git var update from chpwd and precmd to speed
 # up the shell prompt.  We will do the precmd_update_git_vars in
@@ -67,12 +73,20 @@ precmd_functions=("${(@)precmd_functions:#precmd_update_git_vars}")
 function _mitsuhiko_precmd() {
   _mitsuhiko_rv=$?
 
+  [[ -n $__EXECUTED_GIT_COMMAND ]] && _MITSUHIKO_GIT_DIRTY=1
+  unset __EXECUTED_GIT_COMMAND
+  _MITSUHIKO_GIT_REFRESH=""
+  if [[ -n $_MITSUHIKO_GIT_DIRTY || $PWD != $_MITSUHIKO_GIT_PWD || ! -f $_MITSUHIKO_GIT_CACHE_FN ]]; then
+    _MITSUHIKO_GIT_REFRESH=1
+  fi
+
   function async_prompt() {
     # Run the git var update here instead of in the parent
-    precmd_update_git_vars
+    if [[ -n $_MITSUHIKO_GIT_REFRESH ]]; then
+      git_super_status > $_MITSUHIKO_GIT_CACHE_FN.tmp && mv $_MITSUHIKO_GIT_CACHE_FN.tmp $_MITSUHIKO_GIT_CACHE_FN
+    fi
 
-    #
-    echo -n $'\n'$_MITSUHIKO_PROMPT$' '$(git_super_status)$(hg_prompt_info)$(virtualenv_prompt_info)$(multirust_prompt_info)$(transportstatus_prompt_info) > $_MITSUHIKO_ASYNC_PROMPT_FN
+    echo -n $'\n'$_MITSUHIKO_PROMPT$' '$(<$_MITSUHIKO_GIT_CACHE_FN)$(hg_prompt_info)$(virtualenv_prompt_info)$(multirust_prompt_info)$(transportstatus_prompt_info) > $_MITSUHIKO_ASYNC_PROMPT_FN
     if [[ x$_mitsuhiko_rv != x0 ]]; then
       echo -n " exited %{$fg[red]%}$_mitsuhiko_rv%{$reset_color%}" >> $_MITSUHIKO_ASYNC_PROMPT_FN
     fi
@@ -100,15 +114,26 @@ function _mitsuhiko_precmd() {
 function _mitsuhiko_trapusr1() {
   PROMPT="$(cat $_MITSUHIKO_ASYNC_PROMPT_FN)"
   _MITSUHIKO_ASYNC_PROMPT=0
+  # Only mark the git cache fresh once a refresh has finished.
+  if [[ -n $_MITSUHIKO_GIT_REFRESH ]]; then
+    _MITSUHIKO_GIT_PWD=$PWD
+    _MITSUHIKO_GIT_DIRTY=""
+  fi
   zle && zle reset-prompt
 }
 
-# Make sure we clean up our tempfile on exit
-function _mitsuhiko_zshexit() {
-  rm -f $_MITSUHIKO_ASYNC_PROMPT_FN
+# lazygit changes the repo without a git command at the prompt.
+function _mitsuhiko_preexec() {
+  [[ $2 == lazygit* ]] && _MITSUHIKO_GIT_DIRTY=1
 }
 
-# Hook our precmd and zshexit functions and USR1 trap
+# Make sure we clean up our tempfiles on exit
+function _mitsuhiko_zshexit() {
+  rm -f $_MITSUHIKO_ASYNC_PROMPT_FN $_MITSUHIKO_GIT_CACHE_FN
+}
+
+# Hook our precmd, preexec and zshexit functions and USR1 trap
 precmd_functions+=(_mitsuhiko_precmd)
+preexec_functions+=(_mitsuhiko_preexec)
 zshexit_functions+=(_mitsuhiko_zshexit)
 trap '_mitsuhiko_trapusr1' USR1
