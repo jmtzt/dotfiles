@@ -20,7 +20,6 @@ plugins=(
   zsh-fzf-history-search
   zsh-autosuggestions
   fast-syntax-highlighting
-  zsh-syntax-highlighting
   direnv
 )
 
@@ -63,15 +62,15 @@ else
 fi
 
 # --- Tools integration ---
-eval "$(thefuck --alias 2>/dev/null || true)"
+# Load thefuck on first use; its init starts Python.
+fuck() { unfunction fuck; eval "$(thefuck --alias)"; fuck "$@"; }
 eval "$(direnv hook zsh)"
 if [[ "$CLAUDECODE" != "1" ]]; then
     eval "$(zoxide init --cmd cd zsh)"
 fi
 
-# zsh plugin extras (autosuggestions, syntax highlighting)
+# zsh plugin extras (autosuggestions)
 [ -f "$ZSH_CUSTOM/plugins/zsh-autosuggestions/zsh-autosuggestions.zsh" ] && source "$ZSH_CUSTOM/plugins/zsh-autosuggestions/zsh-autosuggestions.zsh"
-[ -f "$ZSH_CUSTOM/plugins/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh" ] && source "$ZSH_CUSTOM/plugins/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh"
 
 # --- Env vars ---
 export EDITOR="nvim"
