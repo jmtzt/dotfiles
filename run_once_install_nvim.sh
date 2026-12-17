@@ -30,7 +30,7 @@ echo "Neovim ${NVIM_VERSION} installed to ${NVIM_INSTALL_DIR}"
 NVIM_MINI_CONFIG="$HOME/.config/nvim-mini"
 if [ ! -d "$NVIM_MINI_CONFIG" ]; then
     echo "Cloning nvim-mini config..."
-    git clone https://github.com/jmtzt/nvim.git "$NVIM_MINI_CONFIG"
+    git clone -b vim-pack-migration https://github.com/jmtzt/nvim.git "$NVIM_MINI_CONFIG"
     echo "nvim-mini config cloned to ${NVIM_MINI_CONFIG}"
 else
     echo "nvim-mini config already exists at ${NVIM_MINI_CONFIG}, skipping clone."
